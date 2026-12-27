@@ -6,6 +6,7 @@ CONF="${VZ_CONF:-$HOME/.config/vectorzero.conf}"
 die() { printf '\033[31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 [ -f "$CONF" ] || die "no $CONF; run install.sh first"
 . "$CONF"; . "${PROFILE:-$HERE/profiles/one-spark.env}"
+MINE="${VZ_SETTINGS:-$(dirname "$CONF")/vectorzero-settings.env}"; [ ! -f "$MINE" ] || . "$MINE"   # your own settings win over the profile
 BIN="$DATA/engine"; LOG="$DATA/server.log"
 stop() { systemctl --user stop vectorzero 2>/dev/null || true; for _ in $(seq 30); do systemctl --user is-active -q vectorzero || return 0; sleep 1; done; }
 start() {
@@ -15,6 +16,9 @@ start() {
   case "$BIND" in 127.*|localhost) ;; *) echo "WARNING: everyone on your network can use this server, it has no password";; esac
   local args=(--pack "$DATA/pack" --tp 1 --host "$BIND" --port "$PORT" --model-name "$MODEL_NAME" --max-ctx "$CONTEXT" --draft-k "$DRAFT_K" --conf-stop "$CONF_STOP" --copy-max "$COPY_MAX" --sse-pace-ms 0)
   [ "$Q4" = off ] || args+=(--q4 "$Q4"); [ "$THINKING" = 1 ] || args+=(--no-thinking)
+  if [ "${SMALL_ATTENTION:-1}" = 1 ] && [ "$Q4" = all ]; then
+    if [ -f "$DATA/pack/rank0.trellis" ]; then args+=(--trellis "$DATA/pack/rank0.trellis"); else echo "No 3-bit file, using 4 bits. install.sh makes it."; fi
+  fi
   local x; for x in ${EXTRA_ARGS:-}; do args+=("$x"); done
   rm -f "$LOG"
   systemd-run --user --quiet --collect --unit=vectorzero -p TimeoutStopSec=20 -p StandardOutput="file:$LOG" -p StandardError="file:$LOG" \

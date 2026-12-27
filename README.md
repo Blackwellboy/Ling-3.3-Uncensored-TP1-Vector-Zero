@@ -13,50 +13,66 @@ Built on Eric's ([@dealignai](https://x.com/dealignai)) [janght-cuda](https://gi
 | Drafter | [`inclusionAI/Ling-3.3-flash-dspark`](https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark) at commit `75169994`, packed at 4 bits by the installer. It guesses words ahead, and the model checks every guess |
 | Engine | prebuilt files in `engine/` (aarch64, CUDA 13), no weights inside. [Where they come from](engine/BUILD-INFO.md) |
 | Hardware | one DGX Spark |
-| Context | 262,144 tokens a conversation by default. Up to 524,288 with one setting. Longest texts read correctly in our tests: 250,056 tokens at the default, 500,055 at 524,288 |
+| Context | 262,144 tokens a conversation by default. Up to 1,048,576 with one setting. Longest text in which our test found a hidden code: 900,055 tokens |
 
 ## Speed and quality
 
-Measured on our DGX Spark with exactly the engine and weights this repository installs, thinking off, one user, temperature 0, and `CONTEXT=65536`. The speeds for writing are from 12 fixed
-questions with up to 400 tokens each, the average of two full runs that agree within 0.5%.
+Measured on our DGX Spark with exactly the engine and weights this repository installs, thinking off, one user, temperature 0, and the default `CONTEXT=262144`. The speeds for writing are from 12 fixed
+questions with up to 400 tokens each. They are the average of two full runs that agree within 0.2%.
 
 | | |
 |---|---:|
-| Writing prose (8 questions), tokens a second | 32.0 |
-| Writing code (4 questions), tokens a second | 51.2 |
-| All 12 questions, tokens a second | 36.6 |
-| First word after a new prompt of 3,000 / 12,000 tokens | 2.8 s / 10.6 s |
-| First word after a new prompt of 20,000 / 45,000 tokens | 18.0 s / 40.7 s |
+| Writing prose (8 questions), tokens a second | 35.3 |
+| Writing code (4 questions), tokens a second | 52.9 |
+| All 12 questions, tokens a second | 39.9 |
+| First word after a new prompt of 3,000 / 12,000 tokens | 2.7 s / 10.7 s |
 | Tool calls formed correctly | 84 of 84 checks |
-| Short questions right | 23 of 24 |
-| A code hidden in texts of 20,055 and 45,055 tokens | found in both |
-| Least free memory in these tests | 12.2 GiB |
+| Short questions right | 24 of 24 |
+| New prompt of 250,056 tokens with a hidden code | found, first word after 3 min 19 s |
+| Least free memory in these tests | 8.2 GiB |
+| One hour of chats growing towards 60,000 tokens, with short pauses | no fault, at least 5.9 GiB free |
 
-With the default of 262,144, short prompts were 0.3% slower than with 65,536 and at least 12.5 GiB stayed free, on the slightly different file described below.
+### Long texts
 
-Everything below the first three rows was measured once, on a weight file with the same main model, byte for byte, and a slightly different copy of the
-drafter. The very first prompt after a start takes about half a second longer. When you use sampling
+One read each on our Spark with `CONTEXT=1048576`, the same weights and the same engine source from an earlier build of ours: a code hidden in the text, then two more questions in the same chat, all answered correctly.
+
+| Text, tokens | First word | Writing after it, tokens a second | First version of this repository |
+|---:|---:|---:|---|
+| 130,056 | 1 min 42 s | 28.8 | |
+| 250,056 | 3 min 20 s | 29.3 | 4 min 25 s, then 23.7 |
+| 500,055 | 7 min 15 s | 27.4 | 11 min, then 20.7 |
+| 900,055 | 14 min 50 s | 23.9 | not tried |
+
+Later questions in the same chat started within a second, and at least 6.5 GiB of memory stayed free. This shows that it finds a detail in a text that long. It
+doesn't show that it understands all of it.
+
+The very first prompt after a start takes about half a second longer. When you use sampling
 (temperature above 0) instead of temperature 0, expect slower writing: the drafter's guesses are right less often.
 
 **The weights are very small, so answers are less close to the original model than larger packs.** Eric's page has [quality scores for them](https://huggingface.co/dealignai/Ling-3.3-flash-UNCENSORED-JANGT1.5).
 Our 4-bit setting for attention and dense parts changed the average loss on three short texts by less than 1%, better on two and worse on one.
+Storing the attention matrices at 3 bits raised it by 0.4% on ten other texts (50,467 tokens), better on four and worse on six. `SMALL_ATTENTION=0` in your settings file goes back to 4 bits.
 
 ## Install
 
-You need a DGX Spark on DGX OS with CUDA 13, about **230 GiB of free disk** while installing (about 105 GiB afterwards), `python3`, and the Hugging Face
+You need a DGX Spark on DGX OS with CUDA 13, about **230 GiB of free disk** while installing (about 110 GiB afterwards), `python3`, and the Hugging Face
 command line tool `hf`, which isn't on a Spark by default (`pip install -U 'huggingface_hub[cli]'`).
 
 ```sh
 git clone https://github.com/Blackwellboy/Ling-3.3-Uncensored-TP1-Vector-Zero.git ~/vectorzero && bash ~/vectorzero/install.sh
 ```
 
-It downloads the weights, checks them, makes one file for the engine, starts the server and runs a short test. It is safe to run again: finished
+It downloads the weights, checks them, makes one file for the engine, stores the attention matrices at 3 bits, starts the server and runs a short test. It is safe to run again: finished
 steps are skipped.
 
 The drafter is downloaded separately on purpose. Eric's pack brings its own, a much smaller one. The fuller one kept more guessed words on prose in our test,
 so replies come faster. At temperature 0 the answers are the same with either.
 
-We ran exactly this line on a Spark, with none of the files downloaded beforehand. It took 30 minutes, 22 of them for the download, and ended with the short test passed.
+The first version of this repository installed on our Spark in 30 minutes with this line, 22 of them for the download. This version adds the 3-bit step, which takes 10 to 25 more.
+We ran this version as an update over the first one, and have not run the whole line again from an empty folder.
+
+**Already installed?** `cd ~/vectorzero && git pull && bash install.sh` updates it. If `git pull` stops because you
+changed `profiles/one-spark.env`, note your changes, run `git checkout profiles/one-spark.env`, put them in `~/.config/vectorzero-settings.env` and pull again. Nothing is downloaded again except the engine. Making the 3-bit file takes 10 to 25 minutes, once.
 
 ## Start, stop, look
 
@@ -68,7 +84,13 @@ cd ~/vectorzero
 ./vectorzero stop
 ```
 
-Settings are in `profiles/one-spark.env`. To keep the server running after you log out, run `sudo loginctl enable-linger $USER` once.
+The settings and what they do are in `profiles/one-spark.env`. Put your own changes in `~/.config/vectorzero-settings.env`, which updates leave alone, and start again:
+
+```sh
+echo 'CONTEXT=524288' >> ~/.config/vectorzero-settings.env && ./vectorzero start
+```
+
+To keep the server running after you log out, run `sudo loginctl enable-linger $USER` once.
 
 ```sh
 curl -s http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' -d '{
@@ -85,14 +107,9 @@ curl -s http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/
   answers did with thinking off. In another of Eric's tests, 2 of 240 did with it off.
   To think for one request, send `"chat_template_kwargs": {"enable_thinking": true}`.
 - It writes one reply at a time. A second request waits for the first.
-- **Long texts:** at the default setting the engine found a code hidden in 250,056 tokens. The first word came after 4 minutes 26 seconds, and 9.7 GiB of memory
-  stayed free. That is one read on one Spark.
-  To save memory, set a smaller `CONTEXT` in `profiles/one-spark.env`.
-- **Up to 524,288 tokens:** set `CONTEXT=524288` in the same file and restart. One read each on our Spark: the code in 250,056 tokens was found after
-  4 minutes 25 seconds, the one in 500,055 tokens after 11 minutes. It then wrote on at 23.7 and 20.7 tokens a second, and replies in the same chat started
-  in under a second. As little as 5.8 GiB of memory stayed free. With the 500,055-token text there was too little memory left to save chats, so if you
-  switch to another chat and come back, the whole text is read again.
-- Not tested: images, and days of non-stop use.
+- **Longer conversations:** set `CONTEXT` in your settings file, up to 1048576, and start again. To save memory, set it smaller.
+- **Saved chats:** up to 16, fewer when memory is short. A chat that was dropped is read again when you come back to it: 17 seconds for one of 20,000 tokens.
+- Not tested: images, and use without any pause for more than 25 minutes. After 25 minutes of full load our Spark's board reached 97 °C, where our own test stops.
 - Text only. The weights can also read images, but this engine doesn't.
 - In JSON schemas, `required` is not enforced, only the first 64 choices of an `anyOf` count, and a schema that refers to itself is refused.
 - If you downloaded the weights before 27 December 2026, download them again: Eric has since replaced a damaged part (the drafter, which guesses words ahead).
