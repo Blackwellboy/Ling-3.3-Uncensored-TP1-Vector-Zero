@@ -1,4 +1,6 @@
-# Ling 3.3 Vector Zero, Spark Edition
+# Ling 3.3 Uncensored TP1 Vector Zero
+
+**Spark Edition.** TP1 means it runs on one DGX Spark.
 
 Uncensored **Ling-3.3-flash**, a 561-billion-parameter model, on **one DGX Spark**, with an OpenAI- and Anthropic-style API.
 
@@ -43,7 +45,7 @@ You need a DGX Spark on DGX OS with CUDA 13, about **230 GiB of free disk** whil
 command line tool `hf`, which isn't on a Spark by default (`pip install -U 'huggingface_hub[cli]'`).
 
 ```sh
-git clone https://github.com/Blackwellboy/ling33-vector-zero-spark.git ~/vectorzero && bash ~/vectorzero/install.sh
+git clone https://github.com/Blackwellboy/Ling-3.3-Uncensored-TP1-Vector-Zero.git ~/vectorzero && bash ~/vectorzero/install.sh
 ```
 
 It downloads the weights, checks them, makes one file for the engine, starts the server and runs a short test. It is safe to run again: finished

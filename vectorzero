@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ling 3.3 Vector Zero on one DGX Spark: vectorzero start | stop | status | logs
+# Ling 3.3 Uncensored TP1 Vector Zero on one DGX Spark: vectorzero start | stop | status | logs
 set -euo pipefail
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 CONF="${VZ_CONF:-$HOME/.config/vectorzero.conf}"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ling 3.3 Vector Zero installer (one DGX Spark). Safe to re-run: finished steps are skipped.
+# Ling 3.3 Uncensored TP1 Vector Zero installer (one DGX Spark). Safe to re-run: finished steps are skipped.
 # Options: DATA (default ~/vectorzero-data), KEEP_SOURCE=1 (keep the download), NO_START=1
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

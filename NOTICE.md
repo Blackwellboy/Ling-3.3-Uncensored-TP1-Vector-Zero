@@ -1,6 +1,6 @@
 # Notices
 
-Ling 3.3 Vector Zero, Spark Edition. Copyright 2026 Blackwellboy.
+Ling 3.3 Uncensored TP1 Vector Zero, Spark Edition. Copyright 2026 Blackwellboy.
 
 The files in `engine/` are a modified build of the Ling 3.3 engine in [janght-cuda](https://github.com/jjang-ai/janght-cuda) (MIT License, Copyright (c)
 2026 Eric / jjang-ai). The licence text is in `licenses/janght-cuda.txt`, Eric's own notice in `licenses/janght-cuda-NOTICE.md`. The changes are
