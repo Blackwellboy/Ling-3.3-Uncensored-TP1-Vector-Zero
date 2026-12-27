@@ -13,7 +13,7 @@ Built on Eric's ([@dealignai](https://x.com/dealignai)) [janght-cuda](https://gi
 | Drafter | [`inclusionAI/Ling-3.3-flash-dspark`](https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark) at commit `75169994`, packed at 4 bits by the installer. It guesses words ahead, and the model checks every guess |
 | Engine | prebuilt files in `engine/` (aarch64, CUDA 13), no weights inside. [Where they come from](engine/BUILD-INFO.md) |
 | Hardware | one DGX Spark |
-| Context | 262,144 tokens a conversation by default. Longest text read correctly in our tests: 250,056 tokens |
+| Context | 262,144 tokens a conversation by default. Up to 524,288 with one setting. Longest texts read correctly in our tests: 250,056 tokens at the default, 500,055 at 524,288 |
 
 ## Speed and quality
 
@@ -86,9 +86,12 @@ curl -s http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/
   To think for one request, send `"chat_template_kwargs": {"enable_thinking": true}`.
 - It writes one reply at a time. A second request waits for the first.
 - **Long texts:** at the default setting the engine found a code hidden in 250,056 tokens. The first word came after 4 minutes 26 seconds, and 9.7 GiB of memory
-  stayed free. A second Spark, set to `CONTEXT=524288`, found it too, then wrote on at 23.7 tokens a second and started
-  its next replies within half a second. That setting left only 5.8 GiB free.
-  To save memory, set a smaller `CONTEXT` in the profile.
+  stayed free. That is one read on one Spark.
+  To save memory, set a smaller `CONTEXT` in `profiles/one-spark.env`.
+- **Up to 524,288 tokens:** set `CONTEXT=524288` in the same file and restart. One read each on our Spark: the code in 250,056 tokens was found after
+  4 minutes 25 seconds, the one in 500,055 tokens after 11 minutes. It then wrote on at 23.7 and 20.7 tokens a second, and replies in the same chat started
+  in under a second. As little as 5.8 GiB of memory stayed free. With the 500,055-token text there was too little memory left to save chats, so if you
+  switch to another chat and come back, the whole text is read again.
 - Not tested: images, and days of non-stop use.
 - Text only. The weights can also read images, but this engine doesn't.
 - In JSON schemas, `required` is not enforced, only the first 64 choices of an `anyOf` count, and a schema that refers to itself is refused.
