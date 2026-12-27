@@ -13,11 +13,11 @@ Built on Eric's ([@dealignai](https://x.com/dealignai)) [janght-cuda](https://gi
 | Drafter | [`inclusionAI/Ling-3.3-flash-dspark`](https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark) at commit `75169994`, packed at 4 bits by the installer. It guesses words ahead, and the model checks every guess |
 | Engine | prebuilt files in `engine/` (aarch64, CUDA 13), no weights inside. [Where they come from](engine/BUILD-INFO.md) |
 | Hardware | one DGX Spark |
-| Context | 65,536 tokens a conversation |
+| Context | 262,144 tokens a conversation by default. The longest text read correctly in our tests so far is 90,055 tokens |
 
 ## Speed and quality
 
-Measured on our DGX Spark with exactly the files in this repository, thinking off, one user, temperature 0. The speeds for writing are from 12 fixed
+Measured on our DGX Spark with exactly the engine and weights this repository installs, thinking off, one user, temperature 0, and `CONTEXT=65536`. The speeds for writing are from 12 fixed
 questions with up to 400 tokens each, the average of two full runs that agree within 0.5%.
 
 | | |
@@ -30,7 +30,9 @@ questions with up to 400 tokens each, the average of two full runs that agree wi
 | Tool calls formed correctly | 84 of 84 checks |
 | Short questions right | 23 of 24 |
 | A code hidden in texts of 20,055 and 45,055 tokens | found in both |
-| Least free memory | 12.2 GiB |
+| Least free memory in these tests | 12.2 GiB |
+
+With the default of 262,144, short prompts were 0.3% slower than with 65,536 and at least 12.5 GiB stayed free, on the slightly different file described below.
 
 Everything below the first three rows was measured once, on a weight file with the same main model, byte for byte, and a slightly different copy of the
 drafter. The very first prompt after a start takes about half a second longer. When you use sampling
@@ -84,7 +86,9 @@ curl -s http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/
   answers did with thinking off. In another of Eric's tests, 2 of 240 did with it off.
   To think for one request, send `"chat_template_kwargs": {"enable_thinking": true}`.
 - It writes one reply at a time. A second request waits for the first.
-- Not tested: single prompts above 45,055 tokens at the default setting, images, and days of non-stop use.
+- **Long texts:** with `CONTEXT=131072` the engine found a hidden code in 90,055 tokens, and the first word came after 83 seconds. Longer texts fit in the
+  default setting, but we haven't tested them yet. To save memory, set a smaller `CONTEXT` in the profile.
+- Not tested: images, and days of non-stop use.
 - Text only. The weights can also read images, but this engine doesn't.
 - In JSON schemas, `required` is not enforced, only the first 64 choices of an `anyOf` count, and a schema that refers to itself is refused.
 - If you downloaded the weights before 27 December 2026, download them again: Eric has since replaced a damaged part (the drafter, which guesses words ahead).
