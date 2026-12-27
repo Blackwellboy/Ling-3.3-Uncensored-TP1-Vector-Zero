@@ -13,7 +13,7 @@ Built on Eric's ([@dealignai](https://x.com/dealignai)) [janght-cuda](https://gi
 | Drafter | [`inclusionAI/Ling-3.3-flash-dspark`](https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark) at commit `75169994`, packed at 4 bits by the installer. It guesses words ahead, and the model checks every guess |
 | Engine | prebuilt files in `engine/` (aarch64, CUDA 13), no weights inside. [Where they come from](engine/BUILD-INFO.md) |
 | Hardware | one DGX Spark |
-| Context | 262,144 tokens a conversation by default. The longest text read correctly in our tests so far is 90,055 tokens |
+| Context | 262,144 tokens a conversation by default. Longest text read correctly in our tests: 250,056 tokens |
 
 ## Speed and quality
 
@@ -86,8 +86,9 @@ curl -s http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/
   answers did with thinking off. In another of Eric's tests, 2 of 240 did with it off.
   To think for one request, send `"chat_template_kwargs": {"enable_thinking": true}`.
 - It writes one reply at a time. A second request waits for the first.
-- **Long texts:** with `CONTEXT=131072` the engine found a hidden code in 90,055 tokens, and the first word came after 83 seconds. Longer texts fit in the
-  default setting, but we haven't tested them yet. To save memory, set a smaller `CONTEXT` in the profile.
+- **Long texts:** at the default setting the engine found a code hidden in 250,056 tokens. The first word came after 4 minutes 26 seconds, and 9.7 GiB of memory
+  stayed free. That is one read on one Spark. Our Spark then got too hot for the next question, so writing on after such a long text isn't tested yet.
+  To save memory, set a smaller `CONTEXT` in the profile.
 - Not tested: images, and days of non-stop use.
 - Text only. The weights can also read images, but this engine doesn't.
 - In JSON schemas, `required` is not enforced, only the first 64 choices of an `anyOf` count, and a schema that refers to itself is refused.
