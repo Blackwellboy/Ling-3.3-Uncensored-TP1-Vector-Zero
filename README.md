@@ -1,0 +1,104 @@
+# Ling 3.3 Vector Zero, Spark Edition
+
+Uncensored **Ling-3.3-flash**, a 561-billion-parameter model, on **one DGX Spark**, with an OpenAI- and Anthropic-style API.
+
+Built on Eric's ([@dealignai](https://x.com/dealignai)) [janght-cuda](https://github.com/jjang-ai/janght-cuda) engine and Eric's uncensored
+[1.5-bit weights](https://huggingface.co/dealignai/Ling-3.3-flash-UNCENSORED-JANGT1.5). We made the engine's Ling part write faster on a Spark.
+
+| | |
+|---|---|
+| Model | [`dealignai/Ling-3.3-flash-UNCENSORED-JANGT1.5`](https://huggingface.co/dealignai/Ling-3.3-flash-UNCENSORED-JANGT1.5) at commit `007b43c0`, about 1.5 bits a weight, downloaded by you from Hugging Face |
+| Drafter | [`inclusionAI/Ling-3.3-flash-dspark`](https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark) at commit `75169994`, packed at 4 bits by the installer. It guesses words ahead, and the model checks every guess |
+| Engine | prebuilt files in `engine/` (aarch64, CUDA 13), no weights inside. [Where they come from](engine/BUILD-INFO.md) |
+| Hardware | one DGX Spark |
+| Context | 65,536 tokens a conversation |
+
+## Speed and quality
+
+Measured on our DGX Spark with exactly the files in this repository, thinking off, one user, temperature 0. The speeds for writing are from 12 fixed
+questions with up to 400 tokens each, the average of two full runs that agree within 0.5%.
+
+| | |
+|---|---:|
+| Writing prose (8 questions), tokens a second | 32.0 |
+| Writing code (4 questions), tokens a second | 51.2 |
+| All 12 questions, tokens a second | 36.6 |
+| First word after a new prompt of 3,000 / 12,000 tokens | 2.8 s / 10.6 s |
+| First word after a new prompt of 20,000 / 45,000 tokens | 18.0 s / 40.7 s |
+| Tool calls formed correctly | 84 of 84 checks |
+| Short questions right | 23 of 24 |
+| A code hidden in texts of 20,055 and 45,055 tokens | found in both |
+| Least free memory | 12.2 GiB |
+
+Everything below the first three rows was measured once, on a weight file with the same main model, byte for byte, and a slightly different copy of the
+drafter. The very first prompt after a start takes about half a second longer. When you use sampling
+(temperature above 0) instead of temperature 0, expect slower writing: the drafter's guesses are right less often.
+
+**The weights are very small, so answers are less close to the original model than larger packs.** Eric's page has [quality scores for them](https://huggingface.co/dealignai/Ling-3.3-flash-UNCENSORED-JANGT1.5).
+Our 4-bit setting for attention and dense parts changed the average loss on three short texts by less than 1%, better on two and worse on one.
+
+## Install
+
+You need a DGX Spark on DGX OS with CUDA 13, about **230 GiB of free disk** while installing (about 105 GiB afterwards), `python3`, and the Hugging Face
+command line tool `hf`, which isn't on a Spark by default (`pip install -U 'huggingface_hub[cli]'`).
+
+```sh
+git clone https://github.com/Blackwellboy/ling33-vector-zero-spark.git ~/vectorzero && bash ~/vectorzero/install.sh
+```
+
+It downloads the weights, checks them, makes one file for the engine, starts the server and runs a short test. It is safe to run again: finished
+steps are skipped.
+
+The drafter is downloaded separately on purpose. Eric's pack brings its own, a much smaller one. The fuller one kept more guessed words on prose in our test,
+so replies come faster. At temperature 0 the answers are the same with either.
+
+We ran this installer on a Spark: the download of the weights (about 18 minutes for us), the checksums, the step that makes one file, the start and the
+short test. The weights and the drafter were downloaded in separate runs.
+
+## Start, stop, look
+
+```sh
+cd ~/vectorzero
+./vectorzero start
+./vectorzero status
+./vectorzero logs
+./vectorzero stop
+```
+
+Settings are in `profiles/one-spark.env`. To keep the server running after you log out, run `sudo loginctl enable-linger $USER` once.
+
+```sh
+curl -s http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/json' -d '{
+  "model": "ling-3.3-vector-zero",
+  "messages": [{"role": "user", "content": "Write a haiku about one small computer."}],
+  "max_tokens": 400
+}'
+```
+
+## Good to know
+
+- **The server has no password.** It answers on this Spark only. With `BIND=0.0.0.0` everyone on your network can use it. Never forward its port to the internet.
+- **Thinking is off by default.** In Eric's own test of these weights, 28 of 570 long thoughts went round in circles, and none of the 570
+  answers did with thinking off. In another of Eric's tests, 2 of 240 did with it off.
+  To think for one request, send `"chat_template_kwargs": {"enable_thinking": true}`.
+- It writes one reply at a time. A second request waits for the first.
+- Not tested: single prompts above 45,055 tokens at the default setting, images, and days of non-stop use.
+- Text only. The weights can also read images, but this engine doesn't.
+- In JSON schemas, `required` is not enforced, only the first 64 choices of an `anyOf` count, and a schema that refers to itself is refused.
+- If you downloaded the weights before 27 December 2026, download them again: Eric has since replaced a damaged part (the drafter, which guesses words ahead).
+- Long prompts make a Spark hot. The board of ours reached 95 to 97 °C on them. Give it good airflow.
+- The model fills most of the Spark's memory. Close other programs first.
+- The weights have their own licence, which doesn't allow offering the model to others as a hosted service. Read it on the model page before you download.
+- The model is uncensored. You are responsible for what you do with it.
+
+## Credits
+
+- **Engine:** Vector Zero is a tuned build of [janght-cuda](https://github.com/jjang-ai/janght-cuda) by Eric ([jjang-ai](https://github.com/jjang-ai),
+  [@dealignai](https://x.com/dealignai) on X), MIT License. Thank you, Eric.
+- **Weights:** Eric again, as [dealignai](https://huggingface.co/dealignai/Ling-3.3-flash-UNCENSORED-JANGT1.5).
+- **Model and drafter:** [inclusionAI](https://huggingface.co/inclusionAI), [Ling-3.3-flash](https://huggingface.co/inclusionAI/Ling-3.3-flash) and
+  [Ling-3.3-flash-dspark](https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark) (MIT).
+- **Yardstick:** [Baekpica](https://github.com/Baekpica/ds4-dfm-rs), whose very good one-Spark Ling build showed us what was possible. No code of theirs is in here.
+- **Vector Zero:** Blackwellboy and team.
+
+None of the above endorse this release. Notices: [NOTICE.md](NOTICE.md).
