@@ -56,8 +56,7 @@ steps are skipped.
 The drafter is downloaded separately on purpose. Eric's pack brings its own, a much smaller one. The fuller one kept more guessed words on prose in our test,
 so replies come faster. At temperature 0 the answers are the same with either.
 
-We ran this installer on a Spark: the download of the weights (about 18 minutes for us), the checksums, the step that makes one file, the start and the
-short test. The weights and the drafter were downloaded in separate runs.
+We ran exactly this line on a Spark, with none of the files downloaded beforehand. It took 30 minutes, 22 of them for the download, and ended with the short test passed.
 
 ## Start, stop, look
 
@@ -87,7 +86,8 @@ curl -s http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/
   To think for one request, send `"chat_template_kwargs": {"enable_thinking": true}`.
 - It writes one reply at a time. A second request waits for the first.
 - **Long texts:** at the default setting the engine found a code hidden in 250,056 tokens. The first word came after 4 minutes 26 seconds, and 9.7 GiB of memory
-  stayed free. That is one read on one Spark. Our Spark then got too hot for the next question, so writing on after such a long text isn't tested yet.
+  stayed free. A second Spark, set to `CONTEXT=524288`, found it too, then wrote on at 23.7 tokens a second and started
+  its next replies within half a second. That setting left only 5.8 GiB free.
   To save memory, set a smaller `CONTEXT` in the profile.
 - Not tested: images, and days of non-stop use.
 - Text only. The weights can also read images, but this engine doesn't.
