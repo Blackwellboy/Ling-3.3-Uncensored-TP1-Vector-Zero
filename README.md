@@ -106,6 +106,10 @@ curl -s http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/
 - **Thinking is off by default.** In Eric's own test of these weights, 28 of 570 long thoughts went round in circles, and none of the 570
   answers did with thinking off. In another of Eric's tests, 2 of 240 did with it off.
   To think for one request, send `"chat_template_kwargs": {"enable_thinking": true}`.
+- **Fewer made-up answers:** send `"temperature": 0` and this system prompt: "If you are not sure something is true or exists, say that you don't know. Never
+  invent facts, names or sources." If your app sends no temperature, the model uses 1.0. Asked about things that don't exist, it described them as real in 8 of 48
+  answers at that default, 3 of 16 at temperature 0, and 1 of 16 at temperature 0 with the system prompt. That is a small test, and longer texts still
+  contained invented details, so check facts that matter.
 - It writes one reply at a time. A second request waits for the first.
 - **Longer conversations:** set `CONTEXT` in your settings file, up to 1048576, and start again. To save memory, set it smaller.
 - **Saved chats:** up to 16, fewer when memory is short. A chat that was dropped is read again when you come back to it: 17 seconds for one of 20,000 tokens.
