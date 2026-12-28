@@ -15,6 +15,7 @@ start() {
   ! ss -Hltn "sport = :$PORT" | grep -q . || die "port $PORT is already in use"
   case "$BIND" in 127.*|localhost) ;; *) echo "WARNING: everyone on your network can use this server, it has no password";; esac
   local args=(--pack "$DATA/pack" --tp 1 --host "$BIND" --port "$PORT" --model-name "$MODEL_NAME" --max-ctx "$CONTEXT" --draft-k "$DRAFT_K" --conf-stop "$CONF_STOP" --copy-max "$COPY_MAX" --sse-pace-ms 0)
+  [ "${USERS:-1}" = 1 ] || args+=(--users "$USERS")
   [ "$Q4" = off ] || args+=(--q4 "$Q4"); [ "$THINKING" = 1 ] || args+=(--no-thinking)
   if [ "${SMALL_ATTENTION:-1}" = 1 ] && [ "$Q4" = all ]; then
     if [ -f "$DATA/pack/rank0.trellis" ]; then args+=(--trellis "$DATA/pack/rank0.trellis"); else echo "No 3-bit file, using 4 bits. install.sh makes it."; fi

@@ -17,8 +17,9 @@ Built on Eric's ([@dealignai](https://x.com/dealignai)) [janght-cuda](https://gi
 
 ## Speed and quality
 
-Measured on our DGX Spark with exactly the engine and weights this repository installs, thinking off, one user, temperature 0, and the default `CONTEXT=262144`. The speeds for writing are from 12 fixed
-questions with up to 400 tokens each. They are the average of two full runs that agree within 0.2%.
+Measured on our DGX Spark with the engine and weights this repository installs, thinking off, one user, temperature 0, and the default `CONTEXT=262144`. The speeds for writing are from 12 fixed
+questions with up to 400 tokens each. They are the average of two full runs that agree within 0.2%. The hour of chats, the first-word times and the least free memory
+are from the engine version before this one. This version gave the same 12 texts at the same speed (within 0.2%), and passed the tool calls, the short questions and the 250,056 tokens again.
 
 | | |
 |---|---:|
@@ -100,6 +101,32 @@ curl -s http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/
 }'
 ```
 
+## Several users
+
+Put `USERS=4` in your settings file and start again, and up to 4 chats are answered at the same time (up to 8 with `USERS=8`):
+
+```sh
+echo 'USERS=4' >> ~/.config/vectorzero-settings.env && ./vectorzero start
+```
+
+| Chats at the same time | All together | Each one |
+|---:|---:|---:|
+| 1 | 1× | full speed |
+| 2 | 1.2× | about 63% |
+| 4 | 1.35× | about 36% |
+| 8 | 1.45× | about 20% |
+
+These compare the writing speed with that of one chat alone, on one Spark, with the 12 questions above. The row for 8 is one short run of an earlier build.
+
+- **All chats share `CONTEXT`.** One chat can use most of it while the others are short. A request waits when there is no room for it.
+- **New prompts don't stop the others.** With three chats writing, a new prompt of 2,700 / 5,200 / 10,400 tokens got its first word after 3.6 / 7.2 / 14.1 s, and nobody
+  stood still for more than about 1.4 s at once.
+- **No mix-ups:** in 50 minutes of 162 chats coming and going with `USERS=4`, all 382 hidden codes came back to the right chat, and at least 5.9 GiB of memory stayed free.
+  The test paused for 36 of those minutes to let the Spark cool.
+- Each user above the first takes about 0.65 GB of memory. We suggest at most 4: with 8 each chat is slow, and we tested that far less.
+- When you sample with a fixed seed, several chats at once can change the words.
+- With thinking on we tested only 7 minutes: no mix-ups. Not tested: several very long chats that fill `CONTEXT` together.
+
 ## Good to know
 
 - **The server has no password.** It answers on this Spark only. With `BIND=0.0.0.0` everyone on your network can use it. Never forward its port to the internet.
@@ -110,7 +137,7 @@ curl -s http://127.0.0.1:8000/v1/chat/completions -H 'Content-Type: application/
   invent facts, names or sources." If your app sends no temperature, the model uses 1.0. Asked about things that don't exist, it described them as real in 8 of 48
   answers at that default, 3 of 16 at temperature 0, and 1 of 16 at temperature 0 with the system prompt. That is a small test, and longer texts still
   contained invented details, so check facts that matter.
-- It writes one reply at a time. A second request waits for the first.
+- It writes one reply at a time by default, and a second request waits for the first. See [Several users](#several-users) to change that.
 - **Longer conversations:** set `CONTEXT` in your settings file, up to 1048576, and start again. To save memory, set it smaller.
 - **Saved chats:** up to 16, fewer when memory is short. A chat that was dropped is read again when you come back to it: 17 seconds for one of 20,000 tokens.
 - Not tested: images, and use without any pause for more than 25 minutes. After 25 minutes of full load our Spark's board reached 97 °C, where our own test stops.

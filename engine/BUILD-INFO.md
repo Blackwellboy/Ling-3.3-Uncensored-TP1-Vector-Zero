@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Source | Blackwellboy's private fork `oceans12-janght`, commit `e8ac3a850ee5a29b6041d4178dce7871d727028c` |
+| Source | Blackwellboy's private fork `oceans12-janght`, commit `950a20b34126752678b6652a26e89c0a89a340c2` |
 | Forked from | [jjang-ai/janght-cuda](https://github.com/jjang-ai/janght-cuda), Eric's main at `b8281cf` |
 | Built for | DGX Spark only: Linux aarch64, GPU code for `sm_121a` |
 | Compilers | CUDA 13.0 (nvcc 13.0.88), GCC 13.3.0 |
@@ -15,10 +15,10 @@
 
 | File | What it is | SHA-256 |
 |---|---|---|
-| `ling33_serve` | the engine and API server | `c24e42faf0452ded6b14713100fffcde1f709ee9344905996cf4bd05d4c157ff` |
+| `ling33_serve` | the engine and API server | `5b5ded8c1f6d73e62b964e71f524e9bf58b0dd06cec9ec12716c2f58d4b0441d` |
 | `ling33_pack` | turns the download into one file for the engine | `29d9153d2aefab93c9355bc01c509daa52b4b6d8c8205feacc6f81db0d2a72c0` |
 | `ling33_trellis` | makes the 3-bit attention file from the finished weight file | `53d3ebb242b53be77e49a3bdeeeb15ac33230d5773ee4166168fd2f6cd2b4f41` |
-| `ling33_worker` | second-Spark helper, not used on one Spark | `506418a5021a83f245c2f6a42c7872c47fbce6bdc43cedbc76496436bd5e2ff4` |
+| `ling33_worker` | second-Spark helper, not used on one Spark | `18c19891d5d823949973d090f4414547c374fdeaf633da9dc7f7c239c74da406` |
 
 The finished weight file that the installer makes, `rank0.ling33`, should be 109,323,145,216 bytes with SHA-256
 `17905a1ecdd620e3c81650a146c7640a26bede141c115780a6a3461ec6087977`. The installer checks the size.
@@ -34,4 +34,5 @@ Each step below was written for the DGX Spark. Eric's main already has many of o
 - The expert layers use the chip's matrix units for short steps, and the shared expert runs beside the others.
 - The server no longer waits 4 ms between two streamed words.
 - Text can be copied from the chat up to 15 words at a time, also when sampling.
+- Up to 8 chats can be answered at the same time (`--users`), sharing one pool of context. Each step reads the expert weights once for all of them.
 - Any GPU job that is refused stops the engine instead of giving wrong words.
