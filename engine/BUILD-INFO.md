@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| Source | Blackwellboy's private fork `oceans12-janght`, commit `950a20b34126752678b6652a26e89c0a89a340c2` |
+| Source | Blackwellboy's private fork `oceans12-janght`, commit `66bda5a07c71623bfbd2358e4a89bbb09830f3a7` |
 | Forked from | [jjang-ai/janght-cuda](https://github.com/jjang-ai/janght-cuda), Eric's main at `b8281cf` |
 | Built for | DGX Spark only: Linux aarch64, GPU code for `sm_121a` |
 | Compilers | CUDA 13.0 (nvcc 13.0.88), GCC 13.3.0 |
@@ -15,10 +15,10 @@
 
 | File | What it is | SHA-256 |
 |---|---|---|
-| `ling33_serve` | the engine and API server | `5b5ded8c1f6d73e62b964e71f524e9bf58b0dd06cec9ec12716c2f58d4b0441d` |
-| `ling33_pack` | turns the download into one file for the engine | `29d9153d2aefab93c9355bc01c509daa52b4b6d8c8205feacc6f81db0d2a72c0` |
+| `ling33_serve` | the engine and API server | `3f5663b455731203f5d64b8e45cb3f62a94b1686fab5ab69dd1b84daed553d0a` |
+| `ling33_pack` | turns the download into one file for the engine | `5f178b00f9c6ad82fa9a7cece5028318916aa83a74fc45748213e8008ad21eae` |
 | `ling33_trellis` | makes the 3-bit attention file from the finished weight file | `53d3ebb242b53be77e49a3bdeeeb15ac33230d5773ee4166168fd2f6cd2b4f41` |
-| `ling33_worker` | second-Spark helper, not used on one Spark | `18c19891d5d823949973d090f4414547c374fdeaf633da9dc7f7c239c74da406` |
+| `ling33_worker` | second-Spark helper, not used on one Spark | `b4f324f5a63abbcf2710b015b21f7174ed0b7d374fb773d9ec9fb567edc58231` |
 
 The finished weight file that the installer makes, `rank0.ling33`, should be 109,323,145,216 bytes with SHA-256
 `17905a1ecdd620e3c81650a146c7640a26bede141c115780a6a3461ec6087977`. The installer checks the size.
@@ -35,4 +35,6 @@ Each step below was written for the DGX Spark. Eric's main already has many of o
 - The server no longer waits 4 ms between two streamed words.
 - Text can be copied from the chat up to 15 words at a time, also when sampling.
 - Up to 8 chats can be answered at the same time (`--users`), sharing one pool of context. Each step reads the expert weights once for all of them.
+- The server follows the OpenAI and Anthropic formats more closely: more than 30 fixes to streams, tool calls, thinking, JSON answers and saved answers.
+- With sampling and no `top_k`, more than 256 words can stay in the choice.
 - Any GPU job that is refused stops the engine instead of giving wrong words.

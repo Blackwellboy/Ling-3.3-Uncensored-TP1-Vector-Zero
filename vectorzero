@@ -8,11 +8,46 @@ die() { printf '\033[31mERROR:\033[0m %s\n' "$*" >&2; exit 1; }
 . "$CONF"; . "${PROFILE:-$HERE/profiles/one-spark.env}"
 MINE="${VZ_SETTINGS:-$(dirname "$CONF")/vectorzero-settings.env}"; [ ! -f "$MINE" ] || . "$MINE"   # your own settings win over the profile
 BIN="$DATA/engine"; LOG="$DATA/server.log"
-stop() { systemctl --user stop vectorzero 2>/dev/null || true; for _ in $(seq 30); do systemctl --user is-active -q vectorzero || return 0; sleep 1; done; }
+server_pid() {
+  local pid exe
+  pid=$(systemctl --user show -p MainPID --value vectorzero) || [ "$?" = 4 ] || die "cannot check the user service"
+  [ "${pid:-0}" != 0 ] || return 0
+  # The old executable can still be running after install.sh replaces it.
+  exe=$(readlink "/proc/$pid/exe") || die "cannot identify the vectorzero service"
+  if [[ "${exe% (deleted)}" != "$(readlink -m "$BIN/ling33_serve")" ]]; then
+    die "the vectorzero service belongs to another installation or program. Check it with systemctl --user status vectorzero"
+  fi
+  echo "$pid"
+}
+stop() {
+  local pid
+  pid=$(server_pid)
+  [ -n "$pid" ] || return 0
+  systemctl --user stop vectorzero || die "could not stop vectorzero"
+  for _ in $(seq 30); do systemctl --user is-active -q vectorzero || return 0; sleep 1; done
+  die "vectorzero is still running"
+}
+listeners() { ss -Hltpn "sport = :$PORT" || die "cannot check port $PORT with ss"; }
+our_port() {
+  local pid row
+  [ -n "$1" ] || return 1
+  pid=$(server_pid) || return 1
+  [ -n "$pid" ] || return 1
+  while IFS= read -r row; do [[ "$row" == *"pid=$pid,"* ]] || return 1; done <<< "$1"
+}
+health() {
+  our_port "$(listeners)" && curl -sf --noproxy '*' -m 2 "http://127.0.0.1:$PORT/health"
+}
 start() {
-  stop; local busy; busy="$(nvidia-smi --query-compute-apps=pid,name --format=csv,noheader)"
-  [ -z "$busy" ] || die "the GPU is in use: $busy"
-  ! ss -Hltn "sport = :$PORT" | grep -q . || die "port $PORT is already in use"
+  local busy sockets pid app
+  sockets=$(listeners)
+  [ -z "$sockets" ] || our_port "$sockets" || die "port $PORT is in use. Set PORT in $MINE and start again"
+  pid=$(server_pid)
+  busy="$(nvidia-smi --query-compute-apps=pid,name --format=csv,noheader)"
+  while IFS= read -r app; do
+    [[ -z "$app" || "$app" == "$pid,"* ]] || die "the GPU is in use by $app. Try again when it is free"
+  done <<< "$busy"
+  stop
   case "$BIND" in 127.*|localhost) ;; *) echo "WARNING: everyone on your network can use this server, it has no password";; esac
   local args=(--pack "$DATA/pack" --tp 1 --host "$BIND" --port "$PORT" --model-name "$MODEL_NAME" --max-ctx "$CONTEXT" --draft-k "$DRAFT_K" --conf-stop "$CONF_STOP" --copy-max "$COPY_MAX" --sse-pace-ms 0)
   [ "${USERS:-1}" = 1 ] || args+=(--users "$USERS")
@@ -25,14 +60,14 @@ start() {
   systemd-run --user --quiet --collect --unit=vectorzero -p TimeoutStopSec=20 -p StandardOutput="file:$LOG" -p StandardError="file:$LOG" \
     env LD_LIBRARY_PATH=/usr/local/cuda/lib64 "$BIN/ling33_serve" "${args[@]}"
   for i in $(seq 600); do
-    curl -sf --noproxy '*' -m 2 "http://127.0.0.1:$PORT/health" >/dev/null && { echo "Vector Zero is serving on http://$BIND:$PORT/v1 (up in ${i}s)"; return 0; }
+    health >/dev/null && { echo "Vector Zero is serving on http://$BIND:$PORT/v1 (up in ${i}s)"; return 0; }
     [ "$i" -lt 5 ] || systemctl --user is-active -q vectorzero || break; sleep 1
   done
-  tail -8 "$LOG"; stop; die "did not come up"; }
+  tail -8 "$LOG" || true; stop; die "did not come up. Check the log with ./vectorzero logs"; }
 case "${1:-}" in
   start) start ;;
   stop) stop; echo stopped ;;
-  status) systemctl --user is-active vectorzero || true; curl -s --noproxy '*' -m 2 "http://127.0.0.1:$PORT/health" || true; echo ;;
+  status) health || die "no healthy Vector Zero server on port $PORT. Check ./vectorzero logs"; echo ;;
   logs) tail -n "${2:-40}" "$LOG" ;;
   *) echo "usage: vectorzero start | stop | status | logs [LINES]"; exit 2 ;;
 esac

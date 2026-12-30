@@ -18,8 +18,9 @@ Built on Eric's ([@dealignai](https://x.com/dealignai)) [janght-cuda](https://gi
 ## Speed and quality
 
 Measured on our DGX Spark with the engine and weights this repository installs, thinking off, one user, temperature 0, and the default `CONTEXT=262144`. The speeds for writing are from 12 fixed
-questions with up to 400 tokens each. They are the average of two full runs that agree within 0.2%. The hour of chats, the first-word times and the least free memory
-are from the engine version before this one. This version gave the same 12 texts at the same speed (within 0.2%), and passed the tool calls, the short questions and the 250,056 tokens again.
+questions with up to 400 tokens each. They are the average of two full runs that agree within 0.2%. All speeds and times in the table, the hour of chats and the
+least free memory are from an earlier engine version. Side by side on one Spark, this version gave the same 12 texts at the same speed as the last one (within 0.1%). It passed the tool calls
+and the short questions again, and a build with one server fix less found a hidden code in 258,879 tokens.
 
 | | |
 |---|---:|
@@ -47,12 +48,11 @@ One read each on our Spark with `CONTEXT=1048576`, the same weights and the same
 Later questions in the same chat started within a second, and at least 6.5 GiB of memory stayed free. This shows that it finds a detail in a text that long. It
 doesn't show that it understands all of it.
 
-The very first prompt after a start takes about half a second longer. When you use sampling
-(temperature above 0) instead of temperature 0, expect slower writing: the drafter's guesses are right less often.
+When you use sampling (temperature above 0) instead of temperature 0, expect slower writing: the drafter's guesses are right less often.
 
 **The weights are very small, so answers are less close to the original model than larger packs.** Eric's page has [quality scores for them](https://huggingface.co/dealignai/Ling-3.3-flash-UNCENSORED-JANGT1.5).
 Our 4-bit setting for attention and dense parts changed the average loss on three short texts by less than 1%, better on two and worse on one.
-Storing the attention matrices at 3 bits raised it by 0.4% on ten other texts (50,467 tokens), better on four and worse on six. `SMALL_ATTENTION=0` in your settings file goes back to 4 bits.
+Storing the attention matrices at 3 bits raised it by less than 0.5% on ten other texts (50,467 tokens), better on four and worse on six. `SMALL_ATTENTION=0` in your settings file goes back to 4 bits.
 
 ## Install
 
@@ -63,17 +63,23 @@ command line tool `hf`, which isn't on a Spark by default (`pip install -U 'hugg
 git clone https://github.com/Blackwellboy/Ling-3.3-Uncensored-TP1-Vector-Zero.git ~/vectorzero && bash ~/vectorzero/install.sh
 ```
 
-It downloads the weights, checks them, makes one file for the engine, stores the attention matrices at 3 bits, starts the server and runs a short test. It is safe to run again: finished
-steps are skipped.
+It downloads the weights, checks them, makes one file for the engine, stores the attention matrices at 3 bits, starts the server and runs a short test. If the download stops, keep the folder and run `bash ~/vectorzero/install.sh` again.
+The installer skips completed steps. The clone command needs a new folder.
 
 The drafter is downloaded separately on purpose. Eric's pack brings its own, a much smaller one. The fuller one kept more guessed words on prose in our test,
 so replies come faster. At temperature 0 the answers are the same with either.
 
-The first version of this repository installed on our Spark in 30 minutes with this line, 22 of them for the download. This version adds the 3-bit step, which takes 10 to 25 more.
+The first version of this repository installed on our Spark in 30 minutes with this line, 22 of them for the download. The 3-bit step came later and took 10 more.
 We ran this version as an update over the first one, and have not run the whole line again from an empty folder.
 
 **Already installed?** `cd ~/vectorzero && git pull && bash install.sh` updates it. If `git pull` stops because you
-changed `profiles/one-spark.env`, note your changes, run `git checkout profiles/one-spark.env`, put them in `~/.config/vectorzero-settings.env` and pull again. Nothing is downloaded again except the engine. Making the 3-bit file takes 10 to 25 minutes, once.
+changed `profiles/one-spark.env`, note your changes, run `git checkout profiles/one-spark.env`, put them in `~/.config/vectorzero-settings.env` and pull again. Nothing is downloaded again except the engine. Making the 3-bit file takes about 10 minutes, once.
+
+**Go back after updating.** With the default folders, run
+`cd ~/vectorzero && ./vectorzero stop && git switch --detach 8427a173 && bash install.sh`.
+This returns to the previous release and reuses the same pack and settings. It works offline if the earlier commit is in your clone.
+If you chose another data folder, pass the same `DATA` to the older installer.
+To return to your updated copy, run `cd ~/vectorzero && ./vectorzero stop && git switch main && bash install.sh`.
 
 ## Start, stop, look
 
@@ -140,9 +146,16 @@ These compare the writing speed with that of one chat alone, on one Spark, with 
 - It writes one reply at a time by default, and a second request waits for the first. See [Several users](#several-users) to change that.
 - **Longer conversations:** set `CONTEXT` in your settings file, up to 1048576, and start again. To save memory, set it smaller.
 - **Saved chats:** up to 16, fewer when memory is short. A chat that was dropped is read again when you come back to it: 17 seconds for one of 20,000 tokens.
-- Not tested: images, and use without any pause for more than 25 minutes. After 25 minutes of full load our Spark's board reached 97 °C, where our own test stops.
-- Text only. The weights can also read images, but this engine doesn't.
-- In JSON schemas, `required` is not enforced, only the first 64 choices of an `anyOf` count, and a schema that refers to itself is refused.
+- Not tested: use without any pause for more than 25 minutes. After 25 minutes of full load our Spark's board reached 97 °C, where our own test stops.
+- Text only. The weights can also read images, but this engine doesn't, and it ignores a picture you send without an error.
+- In JSON schemas only the first 64 choices of an `anyOf` count. In tool calls the server doesn't check that every required argument is there.
+- **One answer a request:** `n` above 1 is refused with a clear error. Earlier versions quietly gave one answer.
+- **Token limits:** a `max_tokens` that isn't a whole number is refused with a clear error. Earlier versions wrote on without a limit.
+- **Broken tool calls:** when the model writes a tool call that can't be read, that call and everything after it come back as text, so no later call runs without it.
+- Known limit: a tool argument whose text contains the model's own closing tags (`</arg_value>` followed by `</tool_call>`) ends there, and the shortened call is sent as finished.
+- Known limit: in a very long chat continued through `previous_response_id`, saved thinking can take up the last of the context, and the next answer stops after a few words. Start a new chat then.
+- Known limit: counting a prompt's tokens (`/v1/messages/count_tokens`) isn't supported yet. Such a request gets a written answer instead of a count.
+- Known limit: `tool_choice` "required" ("any" in the Anthropic style) isn't enforced. The model may still answer in text.
 - If you downloaded the weights before 27 December 2026, download them again: Eric has since replaced a damaged part (the drafter, which guesses words ahead).
 - Long prompts make a Spark hot. The board of ours reached 95 to 97 °C on them. Give it good airflow.
 - The model fills most of the Spark's memory. Close other programs first.
